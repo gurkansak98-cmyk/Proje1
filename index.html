@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>URL Kısaltıcı & Analiz</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        body { font-family: sans-serif; max-width: 600px; margin: 40px auto; padding: 20px; }
+        input, button { padding: 10px; font-size: 16px; }
+        input { width: 70%; }
+        table { width: 100%; margin-top: 20px; border-collapse: collapse; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        th { background-color: #f4f4f4; }
+        #qrcode-alani { margin-top: 25px; padding: 15px; border: 1px dashed #ccc; display: none; width: max-content; }
+    </style>
+</head>
+<body>
+
+    <h2>URL Kısaltıcı & Tıklama Analizi</h2>
+    
+    <div>
+        <input type="url" id="uzunUrl" placeholder="Uzun linki buraya yapıştırın...">
+        <button onclick="linkKisalt()">Kısalt</button>
+    </div>
+
+    <p id="sonuc"></p>
+
+    <div id="qrcode-alani">
+        <h4 style="margin-top: 0;">Linkin QR Kodu:</h4>
+        <div id="qrcode"></div>
+    </div>
+
+    <h3>Link Listesi & Analiz</h3>
+    <table>
+        <thead>
+            <tr>
+                <th>Kısa Link</th>
+                <th>Orijinal Link</th>
+                <th>Tıklama Sayısı</th>
+            </tr>
+        </thead>
+        <tbody id="liste"></tbody>
+    </table>
+
+    <script>
+        // Sayfa ilk açıldığında geçmiş verileri tabloya doldurur
+        tabloyuGuncelle();
+
+        async function linkKisalt() {
+            const urlInput = document.getElementById('uzunUrl').value;
+            if(!urlInput) return alert('Lütfen bir link girin');
+
+            const response = await fetch('/kisalt', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ uzunUrl: urlInput })
+            });
+
+            const veri = await response.json();
+            const kisaLink = `${window.location.origin}/${veri.kisaKod}`;
+            
+            document.getElementById('sonuc').innerHTML = `Kısa Linkiniz: <a href="${kisaLink}" target="_blank">${kisaLink}</a>`;
+            document.getElementById('uzunUrl').value = '';
+            
+            // --- QR KOD OLUŞTURMA ADIMI ---
+            document.getElementById('qrcode').innerHTML = ''; // Eski QR kodu temizle
+            document.getElementById('qrcode-alani').style.display = 'block'; // Kutuyu görünür yap
+            
+            new QRCode(document.getElementById("qrcode"), {
+                text: kisaLink,
+                width: 128,
+                height: 128,
+                colorDark : "#000000",
+                colorLight : "#ffffff"
+            });
+            // ------------------------------
+
+            tabloyuGuncelle();
+        }
+
+        async function tabloyuGuncelle() {
+            const response = await fetch('/analiz');
+            const data = await response.json();
+            const tbody = document.getElementById('liste');
+            tbody.innerHTML = '';
+
+            for (const kod in data) {
+                const kisaLink = `${window.location.origin}/${kod}`;
+                tbody.innerHTML += `
+                    <tr>
+                        <td><a href="${kisaLink}" target="_blank">/${kod}</a></td>
+                        <td style="max-width: 250px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${data[kod].uzunUrl}</td>
+                        <td><strong>${data[kod].tiklama}</strong> tıklama</td>
+                    </tr>
+                `;
+            }
+        }
+    </script>
+</body>
+</html>
